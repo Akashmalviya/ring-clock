@@ -1,34 +1,11 @@
-// Ring Clock service worker: keeps the app working offline.
-const CACHE = 'ring-clock-v9';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'lib/motion.js', 'lib/confetti.js',
-  'sounds/classic.m4a', 'sounds/soft.m4a', 'sounds/gong.m4a', 'sounds/clapper.m4a', 'sounds/rest.m4a', 'sounds/done.m4a', 'sounds/chime.m4a'];
-
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
+// Ring Clock service worker: the whole app works offline. CACHE changes with APP_VERSION.
+const CACHE = 'ring-clock-v10';
+const SHELL = ["./","index.html","manifest.webmanifest","app.css","app.js","assets/digit_shadow.webp","assets/lm_base.webp","assets/lm_dais.webp","assets/lm_floor.webp","assets/lm_mat.webp","assets/lm_pfloor.webp","assets/mc_gloss.webp","assets/mc_gold.webp","assets/mc_steel.webp","assets/models.js","assets/tok_box.webp","assets/tok_plank.webp","assets/tok_prana.webp","lib/confetti.js","lib/scene.js","fonts/display.woff2","fonts/text.woff2","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","sounds/chime.m4a","sounds/clapper.m4a","sounds/classic.m4a","sounds/crowd.m4a","sounds/done.m4a","sounds/gong.m4a","sounds/lights.m4a","sounds/medal.m4a","sounds/plate.m4a","sounds/rest.m4a","sounds/soft.m4a","voice/anulom.m4a","voice/bhastrika.m4a","voice/bhramari.m4a","voice/done-1.m4a","voice/done-10.m4a","voice/done-11.m4a","voice/done-12.m4a","voice/done-13.m4a","voice/done-14.m4a","voice/done-2.m4a","voice/done-3.m4a","voice/done-4.m4a","voice/done-5.m4a","voice/done-6.m4a","voice/done-7.m4a","voice/done-8.m4a","voice/done-9.m4a","voice/final-round.m4a","voice/get-ready.m4a","voice/go.m4a","voice/kapal.m4a","voice/lines.txt","voice/min-1.m4a","voice/min-10.m4a","voice/min-11.m4a","voice/min-12.m4a","voice/min-13.m4a","voice/min-14.m4a","voice/min-15.m4a","voice/min-16.m4a","voice/min-17.m4a","voice/min-18.m4a","voice/min-19.m4a","voice/min-2.m4a","voice/min-20.m4a","voice/min-3.m4a","voice/min-4.m4a","voice/min-5.m4a","voice/min-6.m4a","voice/min-7.m4a","voice/min-8.m4a","voice/min-9.m4a","voice/om.m4a","voice/one.m4a","voice/p-go.m4a","voice/p-one.m4a","voice/p-paused.m4a","voice/p-three.m4a","voice/p-two.m4a","voice/paused.m4a","voice/pk-best.m4a","voice/pk-done.m4a","voice/pk-ready.m4a","voice/pmin-1.m4a","voice/pmin-10.m4a","voice/pmin-11.m4a","voice/pmin-12.m4a","voice/pmin-13.m4a","voice/pmin-14.m4a","voice/pmin-15.m4a","voice/pmin-2.m4a","voice/pmin-3.m4a","voice/pmin-4.m4a","voice/pmin-5.m4a","voice/pmin-6.m4a","voice/pmin-7.m4a","voice/pmin-8.m4a","voice/pmin-9.m4a","voice/practice-ended.m4a","voice/prana-complete.m4a","voice/rest.m4a","voice/round-1.m4a","voice/round-10.m4a","voice/round-11.m4a","voice/round-12.m4a","voice/round-13.m4a","voice/round-14.m4a","voice/round-15.m4a","voice/round-16.m4a","voice/round-17.m4a","voice/round-18.m4a","voice/round-19.m4a","voice/round-2.m4a","voice/round-20.m4a","voice/round-21.m4a","voice/round-22.m4a","voice/round-23.m4a","voice/round-24.m4a","voice/round-25.m4a","voice/round-26.m4a","voice/round-27.m4a","voice/round-28.m4a","voice/round-29.m4a","voice/round-3.m4a","voice/round-30.m4a","voice/round-4.m4a","voice/round-5.m4a","voice/round-6.m4a","voice/round-7.m4a","voice/round-8.m4a","voice/round-9.m4a","voice/sec-15.m4a","voice/sec-30.m4a","voice/sec-45.m4a","voice/session-complete.m4a","voice/session-ended.m4a","voice/settle.m4a","voice/ten-seconds.m4a","voice/three.m4a","voice/togo-1.m4a","voice/togo-10.m4a","voice/togo-11.m4a","voice/togo-12.m4a","voice/togo-13.m4a","voice/togo-14.m4a","voice/togo-2.m4a","voice/togo-3.m4a","voice/togo-4.m4a","voice/togo-5.m4a","voice/togo-6.m4a","voice/togo-7.m4a","voice/togo-8.m4a","voice/togo-9.m4a","voice/tratak.m4a","voice/two.m4a","voice/voice-coach-on.m4a","voice/voice-guide-on.m4a","voice/warm-up.m4a"];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('ring-clock') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  // Fonts: cache after first load so they work offline.
-  if (url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com')) {
-    e.respondWith(caches.open(CACHE).then(async c => {
-      const hit = await c.match(req);
-      if (hit) return hit;
-      const res = await fetch(req);
-      c.put(req, res.clone());
-      return res;
-    }));
-    return;
-  }
-  if (url.origin !== location.origin) return;
-  // App files: network first so updates show up, cache as fallback offline.
-  e.respondWith(fetch(req).then(res => {
-    const copy = res.clone();
-    caches.open(CACHE).then(c => c.put(req, copy));
-    return res;
-  }).catch(() => caches.match(req).then(r => r || caches.match('index.html'))));
+  const r = e.request; if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  const put = res => { if (res.ok) { const c = res.clone(); caches.open(CACHE).then(x => x.put(r, c)); } return res; };
+  if (/\/(assets|voice|sounds|fonts|icons)\//.test(r.url)) e.respondWith(caches.match(r).then(h => h || fetch(r).then(put)));
+  else e.respondWith(fetch(r).then(put).catch(() => caches.match(r, { ignoreSearch: true }).then(h => h || caches.match('index.html'))));
 });
