@@ -489,6 +489,7 @@ function finish(early, silent) {
   if (!S) return;
   const loc = locate();
   hideUndo();
+  if (plank() && (loc.idx !== 1 || loc.into < 1000)) { stopVoice(); V.running(false); try { wake?.release(); } catch {} closeSession(false); return; } // nothing was held, so nothing to save
   if (!S.pausedAt) S.pausedAt = wall();
   if (!S.readyDone && loc.idx > 0) { S.readyActive = Math.max(0, S.phases[0].s * 1000 - S.shift); S.readyDone = true; }
   const skipped = S.skipped || {};
@@ -511,7 +512,7 @@ function finish(early, silent) {
   const streakN = streak(dates.map(date => ({ date })));
   const info = { kind, early, silent, streakN, total: 0, marks };
   if (plank()) {
-    const held = loc.idx === 1 ? Math.round(loc.into / 1000) : 0;
+    const held = Math.floor(loc.into / 1000); // the same second the clock showed
     pending = { kind: 'plank', date: S.start, total: held, kg: S.meta.kg };
     const best = Math.max(S.meta.best || 0, held);
     Object.assign(info, { held, best, newBest: !!S.meta.best && held > S.meta.best, first: !S.meta.best && held > 0 });
@@ -547,6 +548,7 @@ function checkSaved() {
   const s = store.get('rc_session', null);
   if (!s || !Array.isArray(s.phases) || !s.phases.length || !s.meta) return;
   if (wall() - s.start > 4 * 3600e3) { store.set('rc_session', null); return; }
+  if (s.bank && !s.lost) s.lost = s.bank; // a session started in version 9
   S = s;
   if (S.finished) { S.pausedAt ||= wall(); L = locate(); openOverlayFinish(); return; }
   if (locate().done) { openOverlayFinish(); return; }
@@ -602,7 +604,7 @@ const V = {
     const far = farMQ.matches; scrim(hole); G3.frame(this.kind === 'box' ? (far ? 'boxFar' : 'boxLive') : this.kind === 'prana' ? 'pranaLive' : 'plankLive', rectOf(hole), { pos: TABK.indexOf(this.kind), rate: 2.6 });
   },
   home(kind, saved) { // back to the set-up screens
-    root.classList.remove('busy'); if (!gl) return;
+    root.classList.remove('busy'); if (!gl) { setTimeout(() => Pager.jump(saved ? 3 : TABK.indexOf(kind))); return; }
     cut(() => { G3.mode = 'setup'; root.classList.remove('fin'); Object.assign(G3.s.plank, { setup: true, idle: true, held: 0, beat: false }); G3.plank.dn = -1; Pager.jump(saved ? 3 : TABK.indexOf(kind)); if (saved) G3.medal.strike(); });
   },
   rebuildPips() { const n = S?.meta?.rounds || 0, el = $('pips'); el.hidden = this.kind === 'plank' || !n; el.classList.toggle('many', n > 10); if (el.childElementCount !== n) el.innerHTML = '<i></i>'.repeat(n); },
@@ -697,7 +699,7 @@ const Done = {
     $('dTitle').textContent = i.newBest ? 'New personal best' : i.early && i.kind !== 'plank' ? 'Ended early' : i.kind === 'box' ? (i.of === 1 ? 'Round done' : 'All rounds done') : i.kind === 'prana' ? 'Practice done' : 'Good hold';
     const d = new Date(i.date); $('dDate').textContent = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     $('dKgRow').hidden = i.kind !== 'plank'; if (i.kind === 'plank') paintDoneKg();
-    $('dNote').placeholder = i.kind === 'box' ? 'How did it feel? Footwork sharp, gassed in round 3' : i.kind === 'prana' ? 'How did it feel? Calm, left nostril a bit blocked' : 'How did it feel? Core shaking at 1:30'; $('dNote').value = '';
+    $('dNote').placeholder = i.kind === 'box' ? 'How did it feel? Footwork sharp, gassed in round 3' : i.kind === 'prana' ? 'How did it feel? Calm, left nostril a bit blocked' : 'How did it feel? Core shaking at 1:30'; $('dNote').value = S?.note || '';
     this.rows(); const [lk, bg] = DLOOK[i.kind];
     if (gl) {
       G3.medal.face({ top: { box: 'BOXING', prana: 'PRANAYAM', plank: 'PLANK' }[i.kind], bottom: dayText(i.date), big: i.kind === 'box' ? String(i.rounds) : i.kind === 'plank' ? mm(i.held) : String(Math.max(none ? 0 : 1, Math.round(i.total / 60))), sub: i.kind === 'box' ? (i.rounds === 1 ? 'ROUND' : 'ROUNDS') : i.kind === 'plank' ? 'HELD' : (i.total < 90 ? 'MINUTE' : 'MINUTES') });
@@ -708,6 +710,7 @@ const Done = {
   },
   hide() { $('done').classList.remove('open'); if (!gl) root.classList.remove('fin'); }
 };
+$('dNote').addEventListener('input', () => { if (S?.finished) { S.note = $('dNote').value; saveSession(); } });
 $('dSave').onclick = () => closeSession(true); $('dSkip').onclick = () => closeSession(false);
 
 /* ---------- boxing set-up: pick a number, slide the tape, the ring shows it ---------- */
@@ -859,7 +862,7 @@ function kgStepper(minus, plus, out, get, set) {
   paint(); return paint;
 }
 const paintKg = kgStepper($('kMinus'), $('kPlus'), $('kKg'), () => prefs.kKg, kg => { prefs.kKg = kg; savePrefs(); plankScene(); });
-const paintDoneKg = kgStepper($('dKMinus'), $('dKPlus'), $('dKg'), () => pending?.kg || 0, kg => { if (pending) pending.kg = kg; });
+const paintDoneKg = kgStepper($('dKMinus'), $('dKPlus'), $('dKg'), () => pending?.kg || 0, kg => { if (pending) { pending.kg = kg; if (S?.finished) { S.meta.kg = kg; saveSession(); } } });
 function plankScene() { if (gl && !S) { Object.assign(G3.s.plank, { setup: true, idle: true, held: 0, kg: prefs.kKg, every: prefs.kEvery, best: plankBest(), run: false }); kick(); } }
 function renderPlank() {
   const last = store.get(LOGKEY.plank, [])[0], best = plankBest(); $('kBest').textContent = best ? mm(best) : '0:00';
@@ -892,7 +895,7 @@ function allEntries(view) {
   Object.keys(LOGKEY).forEach(k => { if (view === 'all' || view === k) store.get(LOGKEY[k], []).forEach(e => out.push({ k, e })); });
   return out.sort((a, b) => b.e.date - a.e.date);
 }
-function disarmClear() { clearArmed = false; clearTimeout(clearT); $('clearLog').classList.remove('armed'); }
+function disarmClear() { clearArmed = false; clearTimeout(clearT); $('clearLog').classList.remove('armed'); $('clearLog').textContent = logView.v === 'all' ? '' : `Clear ${KINDS[logView.v].toLowerCase()} log`; }
 function deleteEntry(k, e) {
   const key = LOGKEY[k], log = store.get(key, []), before = log.slice();
   const i = log.findIndex(x => x.date === e.date && x.total === e.total); if (i < 0) return;
@@ -910,7 +913,7 @@ function renderLog() {
   $('cal').innerHTML = h; $$('.day[data-d]').forEach(b => b.onclick = () => { selDay = selDay === b.dataset.d ? null : b.dataset.d; shown = 40; renderLog(); });
   const st = streak(items.map(x => x.e)); $('fS').textContent = items.length; $('fM').textContent = Math.round(items.reduce((a, x) => a + (x.e.total || 0), 0) / 60); $('fB').textContent = bestStreak(dates);
   if (gl && !S) logMedal(st);
-  const list = selDay ? items.filter(x => dayKey(x.e.date) === selDay) : items, box = $('entries'); disarmClear(); $('clearLog').hidden = view === 'all' || !items.length; $('clearLog').textContent = view === 'all' ? '' : `Clear ${KINDS[view].toLowerCase()} log`; $('moreBtn').hidden = list.length <= shown;
+  const list = selDay ? items.filter(x => dayKey(x.e.date) === selDay) : items, box = $('entries'); disarmClear(); $('clearLog').hidden = view === 'all' || !items.length; $('moreBtn').hidden = list.length <= shown;
   if (!list.length) { box.innerHTML = `<p class="empty">${selDay ? 'Nothing on this day.' : 'Nothing here yet. Finish a session and save it.'}</p>`; return; }
   const frag = document.createDocumentFragment(), best = plankBest();
   list.slice(0, shown).forEach(({ k, e }) => {
@@ -930,8 +933,8 @@ $('clearLog').onclick = () => {
   store.set(key, []); renderLog(); renderPlank();
   snack('Log cleared', () => { store.set(key, log); renderLog(true); renderPlank(); });
 };
-$('mPrev').onclick = () => { mView = { y: mView.m ? mView.y : mView.y - 1, m: (mView.m + 11) % 12 }; renderLog(true); };
-$('mNext').onclick = () => { mView = { y: mView.m < 11 ? mView.y : mView.y + 1, m: (mView.m + 1) % 12 }; renderLog(true); };
+$('mPrev').onclick = () => { selDay = null; shown = 40; mView = { y: mView.m ? mView.y : mView.y - 1, m: (mView.m + 11) % 12 }; renderLog(true); };
+$('mNext').onclick = () => { selDay = null; shown = 40; mView = { y: mView.m < 11 ? mView.y : mView.y + 1, m: (mView.m + 1) % 12 }; renderLog(true); };
 
 /* ---------- four places in one world: swiping the page moves the camera ---------- */
 const HOLES = $$('.page .hole'), POSES = ['box', 'prana', 'plank', 'log'];
@@ -958,7 +961,7 @@ $('setBtn').onclick = () => openOv('sheet');
 $$('.ov').forEach(o => o.addEventListener('click', e => { if (e.target === o && o.id !== 'resume') closeOv(o.id); }));
 $('sClose').onclick = () => closeOv('sheet');
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { ['sheet', 'save'].forEach(i => { if ($(i).classList.contains('open')) closeOv(i); }); } });
-const APP_VERSION = 10;
+const APP_VERSION = 11;
 $('appVer').textContent = `Version ${APP_VERSION}`;
 $('updBtn').onclick = async () => {
   const btn = $('updBtn');
@@ -967,7 +970,7 @@ $('updBtn').onclick = async () => {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     await reg?.update().catch(() => {});
-    const html = await (await fetch('index.html', { cache: 'reload' })).text();
+    const html = await (await fetch('index.html?check=' + Date.now(), { cache: 'reload' })).text();
     const live = +(html.match(/const APP_VERSION = (\d+)/) || [])[1];
     if (live > APP_VERSION) { show(`Updating to version ${live}…`); setTimeout(() => location.reload(), 600); }
     else show('You are up to date', 2500);
